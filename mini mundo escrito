@@ -1,0 +1,49 @@
+MINIMUNDO — Sistema de Gerenciamento de Plantões e Funcionários Hospitalares
+
+Cenário 1 — Cadastro inicial do hospital
+
+O Hospital Vida Saudável iniciou a implantação de um sistema informatizado para organizar seus funcionários, setores, cargos e turnos de trabalho. Foram cadastrados os setores de Emergência, UTI, Pediatria, Enfermaria e Centro Cirúrgico. Em seguida, foram registrados os cargos de médico, enfermeiro, técnico de enfermagem, recepcionista e fisioterapeuta, com suas respectivas cargas horárias e salários-base.
+
+Cenário 2 — Cadastro dos funcionários
+
+Após a estruturação do hospital, a equipe de Recursos Humanos realizou o cadastro dos colaboradores. Cada funcionário recebeu um identificador, nome, CPF, e-mail, telefone, data de admissão, cargo e setor de atuação. Esses dados passaram a ser utilizados para controlar a distribuição dos profissionais nas escalas de trabalho.
+
+Cenário 3 — Criação dos turnos
+
+A administração definiu os turnos de funcionamento do hospital: manhã, tarde, noite, madrugada e plantão de 12 horas. Essa divisão foi criada para garantir que todos os setores permanecessem funcionando continuamente, inclusive durante finais de semana e feriados.
+
+Cenário 4 — Elaboração das escalas
+
+A coordenação de Recursos Humanos criou as escalas semanais de trabalho para os diferentes setores. Cada escala possui um período de validade e uma situação operacional, podendo estar em elaboração, publicada ou cancelada. As escalas publicadas passaram a orientar os funcionários sobre seus horários de trabalho.
+
+Cenário 5 — Distribuição dos plantões
+
+Com as escalas definidas, a coordenação realizou a criação dos plantões, vinculando cada um a um setor, turno e escala. Foram estabelecidas quantidades de vagas para cada plantão, permitindo que os funcionários fossem distribuídos de acordo com a necessidade de atendimento do hospital.
+
+Cenário 6 — Alocação dos funcionários
+
+Os funcionários foram alocados nos plantões disponíveis conforme seus cargos e setores. Cada alocação recebeu uma situação, como escalado ou confirmado. Esse procedimento permitiu que a gestão acompanhasse quais profissionais estavam previstos para trabalhar em cada período.
+
+Cenário 7 — Solicitação de troca de plantão
+
+Durante a operação, alguns funcionários precisaram solicitar trocas de plantões por motivos pessoais. O sistema passou a registrar o funcionário solicitante, o substituto, o plantão de origem, o plantão de destino, a data da solicitação e o motivo. A coordenação ficou responsável por aprovar ou rejeitar as solicitações.
+
+Cenário 8 — Auditoria cadastral
+
+Após alguns meses de funcionamento, a equipe de auditoria identificou a necessidade de revisar os dados cadastrais dos funcionários. Foram realizadas consultas para localizar os registros que precisavam de atualização. A estrutura do banco foi evoluída com a inclusão de um campo de observação de auditoria, permitindo registrar as revisões realizadas.
+
+Cenário 9 — Atualização das escalas e plantões
+
+A coordenação identificou escalas e plantões que necessitavam de revisão operacional. Antes de realizar as alterações, foram executadas consultas investigativas para localizar os registros e verificar seus valores atuais. Após a validação, os registros foram atualizados utilizando suas chaves primárias.
+
+Cenário 10 — Expurgo de registros inválidos
+
+Durante a auditoria, foram identificados registros que poderiam representar operações canceladas, cadastros de teste ou dados duplicados. Antes da exclusão, a equipe realizou consultas para verificar os identificadores e as dependências existentes em tabelas relacionadas. As exclusões foram planejadas respeitando a integridade referencial, removendo primeiro os registros dependentes e depois os registros principais, quando necessário.
+
+Cenário 11 — Relatórios gerenciais
+
+Após a atualização e o saneamento dos dados, a diretoria solicitou relatórios para avaliar a situação operacional do hospital. Foram elaboradas consultas para identificar os funcionários por cargo e setor, os plantões sem alocação, os funcionários sem plantões, a quantidade de alocações por setor e as solicitações de troca agrupadas por situação.
+
+Cenário 12 — Tomada de decisão
+
+Com base nos relatórios, a gestão hospitalar passou a identificar setores com maior demanda de profissionais, plantões que ainda necessitavam de funcionários e áreas com possíveis problemas de distribuição de pessoal. Essas informações passaram a auxiliar a tomada de decisões, contribuindo para uma organização mais eficiente das escalas e para a continuidade dos atendimentos hospitalares.
