@@ -1,0 +1,88 @@
+erDiagram
+SETORES ||--o{ FUNCIONARIOS : possui
+CARGOS ||--o{ FUNCIONARIOS : define
+SETORES ||--o{ PLANTOES : organiza
+TURNOS ||--o{ PLANTOES : determina
+ESCALAS ||--o{ PLANTOES : agrupa
+
+FUNCIONARIOS ||--o{ ALOCACOES : recebe
+PLANTOES ||--o{ ALOCACOES : contem
+
+FUNCIONARIOS ||--o{ TROCAS_PLANTAO : solicita
+FUNCIONARIOS ||--o{ TROCAS_PLANTAO : substitui
+PLANTOES ||--o{ TROCAS_PLANTAO : origem
+PLANTOES ||--o{ TROCAS_PLANTAO : destino
+
+SETORES {
+INT id_setor PK
+VARCHAR nome
+VARCHAR descricao
+}
+
+CARGOS {
+INT id_cargo PK
+VARCHAR nome
+INT carga_horaria_semanal
+DECIMAL salario_base
+VARCHAR descricao
+}
+
+FUNCIONARIOS {
+INT id_funcionario PK
+VARCHAR nome
+VARCHAR cpf UK
+VARCHAR email
+VARCHAR telefone
+DATE data_admissao
+INT id_cargo FK
+INT id_setor FK
+BOOLEAN ativo
+VARCHAR observacao_auditoria
+}
+
+TURNOS {
+INT id_turno PK
+VARCHAR nome
+TIME hora_inicio
+TIME hora_fim
+INT duracao_horas
+}
+
+ESCALAS {
+INT id_escala PK
+VARCHAR nome
+DATE data_inicio
+DATE data_fim
+VARCHAR situacao
+DATE data_ultima_revisao
+}
+
+PLANTOES {
+INT id_plantao PK
+INT id_escala FK
+INT id_setor FK
+INT id_turno FK
+DATE data_plantao
+INT quantidade_vagas
+VARCHAR observacao
+}
+
+ALOCACOES {
+INT id_alocacao PK
+INT id_funcionario FK
+INT id_plantao FK
+VARCHAR funcao_exercida
+VARCHAR situacao
+DATE data_alocacao
+}
+
+TROCAS_PLANTAO {
+INT id_troca PK
+INT id_funcionario_solicitante FK
+INT id_funcionario_substituto FK
+INT id_plantao_origem FK
+INT id_plantao_destino FK
+DATE data_solicitacao
+VARCHAR motivo
+VARCHAR situacao
+}
