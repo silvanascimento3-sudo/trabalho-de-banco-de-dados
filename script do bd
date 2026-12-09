@@ -1,0 +1,599 @@
+
+
+-- =============================================================
+-- HOSPITAL VIDA SAUDAVEL
+-- MINIMUNDO: SISTEMA DE GERENCIAMENTO DE PLANTOES E FUNCIONARIOS
+-- SGBD: MySQL 8+
+-- SCRIPT DDL: DEFINICAO E EVOLUCAO DA ESTRUTURA
+-- =============================================================
+
+CREATE DATABASE IF NOT EXISTS hospital_vida_saudavel;
+USE hospital_vida_saudavel;
+
+-- CENARIO 1: CADASTRO INICIAL DO HOSPITAL
+
+CREATE TABLE setores (
+id_setor INT AUTO_INCREMENT PRIMARY KEY,
+nome VARCHAR(80) NOT NULL UNIQUE,
+descricao VARCHAR(200),
+ativo BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE cargos (
+id_cargo INT AUTO_INCREMENT PRIMARY KEY,
+nome VARCHAR(80) NOT NULL UNIQUE,
+carga_horaria_semanal DECIMAL(5,2) NOT NULL,
+salario_base DECIMAL(10,2) NOT NULL,
+descricao VARCHAR(200),
+CHECK (carga_horaria_semanal > 0),
+CHECK (salario_base >= 0)
+);
+
+-- CENARIO 2: CADASTRO DOS FUNCIONARIOS
+
+CREATE TABLE funcionarios (
+id_funcionario INT AUTO_INCREMENT PRIMARY KEY,
+nome VARCHAR(120) NOT NULL,
+cpf CHAR(11) NOT NULL UNIQUE,
+email VARCHAR(120) UNIQUE,
+telefone VARCHAR(20),
+data_admissao DATE NOT NULL,
+id_cargo INT NOT NULL,
+id_setor INT NOT NULL,
+ativo BOOLEAN NOT NULL DEFAULT TRUE,
+CONSTRAINT fk_funcionario_cargo
+FOREIGN KEY (id_cargo) REFERENCES cargos(id_cargo),
+CONSTRAINT fk_funcionario_setor
+FOREIGN KEY (id_setor) REFERENCES setores(id_setor)
+);
+
+-- CENARIO 3: CRIACAO DOS TURNOS
+
+CREATE TABLE turnos (
+id_turno INT AUTO_INCREMENT PRIMARY KEY,
+nome VARCHAR(50) NOT NULL UNIQUE,
+hora_inicio TIME NOT NULL,
+hora_fim TIME NOT NULL,
+duracao_horas DECIMAL(4,2) NOT NULL,
+CHECK (duracao_horas > 0)
+);
+
+-- CENARIO 4: ELABORACAO DAS ESCALAS
+
+CREATE TABLE escalas (
+id_escala INT AUTO_INCREMENT PRIMARY KEY,
+nome VARCHAR(100) NOT NULL,
+data_inicio DATE NOT NULL,
+data_fim DATE NOT NULL,
+situacao VARCHAR(20) NOT NULL DEFAULT 'Elaboracao',
+CHECK (data_fim >= data_inicio),
+CHECK (situacao IN ('Elaboracao', 'Publicada', 'Cancelada'))
+);
+
+-- CENARIO 5: DISTRIBUICAO DOS PLANTOES
+
+CREATE TABLE plantoes (
+id_plantao INT AUTO_INCREMENT PRIMARY KEY,
+id_escala INT NOT NULL,
+id_setor INT NOT NULL,
+id_turno INT NOT NULL,
+data_plantao DATE NOT NULL,
+quantidade_vagas INT NOT NULL,
+observacao VARCHAR(200),
+CONSTRAINT fk_plantao_escala
+FOREIGN KEY (id_escala) REFERENCES escalas(id_escala),
+CONSTRAINT fk_plantao_setor
+FOREIGN KEY (id_setor) REFERENCES setores(id_setor),
+CONSTRAINT fk_plantao_turno
+FOREIGN KEY (id_turno) REFERENCES turnos(id_turno),
+CHECK (quantidade_vagas > 0)
+);
+
+-- CENARIO 6: ALOCACAO DOS FUNCIONARIOS
+
+CREATE TABLE alocacoes (
+id_alocacao INT AUTO_INCREMENT PRIMARY KEY,
+id_funcionario INT NOT NULL,
+id_plantao INT NOT NULL,
+funcao_exercida VARCHAR(100) NOT NULL,
+situacao VARCHAR(20) NOT NULL DEFAULT 'Escalado',
+data_alocacao DATE NOT NULL,
+CONSTRAINT fk_alocacao_funcionario
+FOREIGN KEY (id_funcionario) REFERENCES funcionarios(id_funcionario),
+CONSTRAINT fk_alocacao_plantao
+FOREIGN KEY (id_plantao) REFERENCES plantoes(id_plantao),
+CHECK (situacao IN ('Escalado', 'Confirmado', 'Cancelado')),
+UNIQUE (id_funcionario, id_plantao)
+);
+
+-- CENARIO 7: SOLICITACAO DE TROCA DE PLANTAO
+
+CREATE TABLE trocas_plantao (
+id_troca INT AUTO_INCREMENT PRIMARY KEY,
+id_funcionario_solicitante INT NOT NULL,
+id_funcionario_substituto INT NOT NULL,
+id_plantao_origem INT NOT NULL,
+id_plantao_destino INT NOT NULL,
+data_solicitacao DATE NOT NULL,
+motivo VARCHAR(250) NOT NULL,
+situacao VARCHAR(20) NOT NULL DEFAULT 'Pendente',
+CONSTRAINT fk_troca_solicitante
+FOREIGN KEY (id_funcionario_solicitante) REFERENCES funcionarios(id_funcionario),
+CONSTRAINT fk_troca_substituto
+FOREIGN KEY (id_funcionario_substituto) REFERENCES funcionarios(id_funcionario),
+CONSTRAINT fk_troca_origem
+FOREIGN KEY (id_plantao_origem) REFERENCES plantoes(id_plantao),
+CONSTRAINT fk_troca_destino
+FOREIGN KEY (id_plantao_destino) REFERENCES plantoes(id_plantao),
+CHECK (situacao IN ('Pendente', 'Aprovada', 'Rejeitada', 'Cancelada'))
+);
+
+-- =============================================================
+-- CENARIO 8: AUDITORIA CADASTRAL - EVOLUCAO DA ESTRUTURA
+-- Regra de negocio: RH deve documentar a auditoria cadastral.
+-- DEFAULT e NOT NULL evitam problemas em linhas preexistentes.
+-- =============================================================
+
+ALTER TABLE funcionarios
+ADD COLUMN observacao_auditoria VARCHAR(250)
+NOT NULL DEFAULT 'Cadastro ainda nao auditado';
+
+-- =============================================================
+-- CENARIO 9: REVISAO OPERACIONAL DAS ESCALAS
+-- Regra de negocio: registrar a data da ultima revisao de escala.
+-- DEFAULT permite adicionar o campo em uma tabela povoada.
+-- =============================================================
+
+ALTER TABLE escalas
+ADD COLUMN data_ultima_revisao DATE
+NOT NULL DEFAULT '2026-12-01';
+
+-- Ampliacao do campo motivo das trocas para comportar
+-- justificativas mais detalhadas (VARCHAR 150 para 250).
+ALTER TABLE trocas_plantao
+MODIFY COLUMN motivo VARCHAR(250) NOT NULL;
+
+
+
+-- =============================================================
+-- HOSPITAL VIDA SAUDAVEL
+-- SCRIPT DML: INSERT, UPDATE, DELETE
+-- MySQL 8+
+-- =============================================================
+
+USE hospital_vida_saudavel;
+
+-- =============================================================
+-- CENARIO 1: CADASTRO DOS SETORES E CARGOS
+-- =============================================================
+
+INSERT INTO setores (nome, descricao) VALUES
+('Emergencia', 'Atendimento de urgencia e emergencia'),
+('UTI', 'Unidade de terapia intensiva'),
+('Pediatria', 'Atendimento infantil'),
+('Enfermaria', 'Internacao e cuidados gerais'),
+('Centro Cirurgico', 'Procedimentos cirurgicos');
+
+INSERT INTO cargos (nome, carga_horaria_semanal, salario_base, descricao) VALUES
+('Medico', 24, 8500.00, 'Atendimento clinico e diagnostico'),
+('Enfermeiro', 36, 5200.00, 'Assistencia e coordenacao de enfermagem'),
+('Tecnico de Enfermagem', 36, 3200.00, 'Apoio aos cuidados de enfermagem'),
+('Recepcionista', 40, 2400.00, 'Atendimento e cadastro de pacientes'),
+('Fisioterapeuta', 30, 4100.00, 'Reabilitacao e fisioterapia hospitalar');
+
+-- =============================================================
+-- CENARIO 2: CADASTRO DOS FUNCIONARIOS
+-- =============================================================
+
+INSERT INTO funcionarios
+(nome, cpf, email, telefone, data_admissao, id_cargo, id_setor) VALUES
+('Ana Beatriz Costa', '20000000001', 'ana.costa@vida.com', '(84) 90000-1001', '2023-02-10', 1, 1),
+('Bruno Henrique Lima', '20000000002', 'bruno.lima@vida.com', '(84) 90000-1002', '2022-06-15', 2, 2),
+('Carla Souza Martins', '20000000003', 'carla.martins@vida.com', '(84) 90000-1003', '2024-01-20', 3, 3),
+('Diego Alves Rocha', '20000000004', 'diego.rocha@vida.com', '(84) 90000-1004', '2021-09-05', 1, 5),
+('Eduarda Nunes Silva', '20000000005', 'eduarda.silva@vida.com', '(84) 90000-1005', '2023-11-12', 5, 3),
+('Felipe Santos Melo', '20000000006', 'felipe.melo@vida.com', '(84) 90000-1006', '2022-03-08', 4, 1),
+('Gabriela Oliveira Freitas', '20000000007', 'gabriela.freitas@vida.com', '(84) 90000-1007', '2024-05-17', 2, 4),
+('Henrique Almeida Souza', '20000000008', 'henrique.souza@vida.com', '(84) 90000-1008', '2023-07-21', 3, 2);
+
+-- =============================================================
+-- CENARIO 3: CRIACAO DOS TURNOS
+-- =============================================================
+
+INSERT INTO turnos (nome, hora_inicio, hora_fim, duracao_horas) VALUES
+('Manha', '06:00:00', '12:00:00', 6),
+('Tarde', '12:00:00', '18:00:00', 6),
+('Noite', '18:00:00', '00:00:00', 6),
+('Madrugada', '00:00:00', '06:00:00', 6),
+('Plantao 12 horas', '07:00:00', '19:00:00', 12);
+
+-- =============================================================
+-- CENARIO 4: ELABORACAO DAS ESCALAS
+-- =============================================================
+
+INSERT INTO escalas (nome, data_inicio, data_fim, situacao) VALUES
+('Escala Emergencia - Semana 1', '2026-12-07', '2026-12-13', 'Publicada'),
+('Escala UTI - Semana 1', '2026-12-07', '2026-12-13', 'Publicada'),
+('Escala Pediatria - Semana 1', '2026-12-07', '2026-12-13', 'Publicada'),
+('Escala Centro Cirurgico - Semana 1', '2026-12-07', '2026-12-13', 'Elaboracao'),
+('Escala Enfermaria - Semana 1', '2026-12-07', '2026-12-13', 'Cancelada');
+
+-- =============================================================
+-- CENARIO 5: DISTRIBUICAO DOS PLANTOES
+-- =============================================================
+
+INSERT INTO plantoes
+(id_escala, id_setor, id_turno, data_plantao, quantidade_vagas, observacao) VALUES
+(1, 1, 1, '2026-12-09', 2, 'Plantao matutino da emergencia'),
+(2, 2, 3, '2026-12-09', 2, 'Plantao noturno da UTI'),
+(3, 3, 2, '2026-12-10', 2, 'Plantao vespertino pediatria'),
+(4, 5, 5, '2026-12-11', 3, 'Plantao de 12 horas cirurgico'),
+(1, 1, 3, '2026-12-12', 2, 'Plantao noturno emergencia'),
+(5, 4, 1, '2026-12-13', 2, 'Plantao da enfermaria cancelado'),
+(2, 2, 4, '2026-12-14', 2, 'Plantao madrugada UTI'),
+(3, 3, 1, '2026-12-15', 2, 'Plantao pediatria matutino');
+
+-- =============================================================
+-- CENARIO 6: ALOCACAO DOS FUNCIONARIOS
+-- =============================================================
+
+INSERT INTO alocacoes
+(id_funcionario, id_plantao, funcao_exercida, situacao, data_alocacao) VALUES
+(1, 1, 'Medica plantonista', 'Confirmado', '2026-12-01'),
+(2, 2, 'Enfermeiro responsavel', 'Confirmado', '2026-12-01'),
+(3, 3, 'Tecnica de enfermagem', 'Escalado', '2026-12-02'),
+(5, 3, 'Fisioterapeuta de apoio', 'Confirmado', '2026-12-02'),
+(4, 4, 'Medico cirurgiao', 'Escalado', '2026-12-03'),
+(6, 1, 'Recepcionista de apoio', 'Confirmado', '2026-12-03'),
+(8, 2, 'Tecnico de enfermagem', 'Escalado', '2026-12-03');
+
+-- =============================================================
+-- CENARIO 7: SOLICITACOES DE TROCA DE PLANTAO
+-- =============================================================
+
+INSERT INTO trocas_plantao
+(id_funcionario_solicitante, id_funcionario_substituto,
+id_plantao_origem, id_plantao_destino, data_solicitacao, motivo, situacao) VALUES
+(1, 2, 1, 2, '2026-12-02', 'Compromisso familiar', 'Pendente'),
+(2, 3, 2, 3, '2026-12-03', 'Necessidade de ajuste de horario', 'Pendente'),
+(3, 4, 3, 4, '2026-12-04', 'Solicitacao de teste rejeitada', 'Rejeitada'),
+(4, 5, 4, 5, '2026-12-05', 'Registro de teste cancelado', 'Cancelada'),
+(5, 1, 5, 1, '2026-12-06', 'Registro duplicado de teste', 'Rejeitada');
+
+-- =============================================================
+-- CENARIO 8 E 9: AUDITORIA E ATUALIZACOES (8 UPDATES)
+-- =============================================================
+
+UPDATE funcionarios
+SET observacao_auditoria = 'Cadastro revisado pelo RH em 09/12/2026'
+WHERE id_funcionario = 1;
+
+UPDATE funcionarios
+SET observacao_auditoria = 'E-mail e telefone conferidos'
+WHERE id_funcionario = 2;
+
+UPDATE funcionarios
+SET observacao_auditoria = 'Dados cadastrais validados'
+WHERE id_funcionario = 3;
+
+UPDATE escalas
+SET data_ultima_revisao = '2026-12-09'
+WHERE id_escala = 1;
+
+UPDATE escalas
+SET data_ultima_revisao = '2026-12-09'
+WHERE id_escala = 2;
+
+UPDATE escalas
+SET data_ultima_revisao = '2026-12-09'
+WHERE id_escala = 3;
+
+UPDATE plantoes
+SET observacao = 'Plantao revisado pela coordenacao'
+WHERE id_plantao = 1;
+
+UPDATE plantoes
+SET observacao = 'Quantidade de vagas validada'
+WHERE id_plantao = 2;
+
+-- =============================================================
+-- CENARIO 10: EXPURGO DE REGISTROS INVALIDOS
+-- =============================================================
+
+DELETE FROM trocas_plantao
+WHERE id_troca = 3;
+
+DELETE FROM trocas_plantao
+WHERE id_troca = 4;
+
+DELETE FROM trocas_plantao
+WHERE id_troca = 5;
+
+
+
+-- =============================================================
+-- HOSPITAL VIDA SAUDAVEL
+-- SCRIPT DQL: INVESTIGACOES E RELATORIOS GERENCIAIS
+-- SGBD: MySQL 8+
+-- =============================================================
+
+USE hospital_vida_saudavel;
+
+-- =============================================================
+-- CENARIO 8: INVESTIGACAO PARA OS AJUSTES (UPDATES)
+-- Executar estas consultas antes dos UPDATEs do DML.
+-- =============================================================
+
+-- Investigacao 1: funcionario que precisa de auditoria.
+SELECT id_funcionario, nome, observacao_auditoria
+FROM funcionarios
+WHERE id_funcionario = 1;
+
+-- Resultado esperado:
+-- 1 | Ana Beatriz Costa | Cadastro ainda nao auditado
+
+-- Investigacao 2
+SELECT id_funcionario, nome, observacao_auditoria
+FROM funcionarios
+WHERE id_funcionario = 2;
+
+-- Resultado esperado:
+-- 2 | Bruno Henrique Lima | Cadastro ainda nao auditado
+
+-- Investigacao 3
+SELECT id_funcionario, nome, observacao_auditoria
+FROM funcionarios
+WHERE id_funcionario = 3;
+
+-- Resultado esperado:
+-- 3 | Carla Souza Martins | Cadastro ainda nao auditado
+
+-- Investigacao 4: escala na data default de revisao.
+SELECT id_escala, nome, data_ultima_revisao
+FROM escalas
+WHERE id_escala = 1;
+
+-- Resultado esperado:
+-- 1 | Escala Emergencia - Semana 1 | 2026-12-01
+
+-- Investigacao 5
+SELECT id_escala, nome, data_ultima_revisao
+FROM escalas
+WHERE id_escala = 2;
+
+-- Resultado esperado:
+-- 2 | Escala UTI - Semana 1 | 2026-12-01
+
+-- Investigacao 6
+SELECT id_escala, nome, data_ultima_revisao
+FROM escalas
+WHERE id_escala = 3;
+
+-- Resultado esperado:
+-- 3 | Escala Pediatria - Semana 1 | 2026-12-01
+
+-- Investigacao 7: plantao com observacao a revisar.
+SELECT id_plantao, data_plantao, observacao
+FROM plantoes
+WHERE id_plantao = 1;
+
+-- Resultado esperado:
+-- 1 | 2026-12-09 | Plantao matutino da emergencia
+
+-- Investigacao 8
+SELECT id_plantao, data_plantao, observacao
+FROM plantoes
+WHERE id_plantao = 2;
+
+-- Resultado esperado:
+-- 2 | 2026-12-09 | Plantao noturno da UTI
+
+
+-- =============================================================
+-- CENARIO 10: INVESTIGACAO PARA EXCLUSAO (DELETES)
+-- =============================================================
+
+-- Localizar registros suspeitos de teste, cancelamento ou duplicidade.
+SELECT
+id_troca,
+situacao,
+motivo,
+id_funcionario_solicitante,
+id_funcionario_substituto,
+id_plantao_origem,
+id_plantao_destino
+FROM trocas_plantao
+WHERE id_troca IN (3, 4, 5);
+
+-- Resultado esperado:
+-- 3 | Rejeitada | Solicitacao de teste rejeitada | 3 | 4 | 3 | 4
+-- 4 | Cancelada | Registro de teste cancelado | 4 | 5 | 4 | 5
+-- 5 | Rejeitada | Registro duplicado de teste | 5 | 1 | 5 | 1
+
+-- Verificar tabelas que possuem FK apontando para trocas_plantao.
+SELECT
+TABLE_NAME,
+COLUMN_NAME,
+CONSTRAINT_NAME
+FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE
+WHERE TABLE_SCHEMA = DATABASE()
+AND REFERENCED_TABLE_NAME = 'trocas_plantao';
+
+-- Resultado esperado: nenhuma linha.
+-- Nao existem tabelas-filhas de trocas_plantao.
+-- Funcionarios e plantoes permanecem preservados.
+
+
+-- =============================================================
+-- CENARIO 11: RELATORIOS GERENCIAIS E ANALISES CRUZADAS
+-- =============================================================
+
+-- 11.1 RELATORIO COMPLETO
+-- INNER JOIN + ORDER BY
+-- Pergunta: quais funcionarios estao alocados, com cargo, setor,
+-- turno, escala, data e situacao da alocacao?
+
+SELECT
+f.nome AS funcionario,
+c.nome AS cargo,
+s.nome AS setor,
+t.nome AS turno,
+e.nome AS escala,
+p.data_plantao,
+p.quantidade_vagas,
+a.funcao_exercida,
+a.situacao AS situacao_alocacao
+FROM alocacoes a
+INNER JOIN funcionarios f
+ON a.id_funcionario = f.id_funcionario
+INNER JOIN cargos c
+ON f.id_cargo = c.id_cargo
+INNER JOIN plantoes p
+ON a.id_plantao = p.id_plantao
+INNER JOIN setores s
+ON p.id_setor = s.id_setor
+INNER JOIN turnos t
+ON p.id_turno = t.id_turno
+INNER JOIN escalas e
+ON p.id_escala = e.id_escala
+ORDER BY p.data_plantao DESC, s.nome ASC;
+
+
+-- 11.2 RELATORIO DE OCIOSIDADE
+-- LEFT JOIN + IS NULL
+-- Pergunta: quais funcionarios nao possuem nenhuma alocacao?
+
+SELECT
+f.id_funcionario,
+f.nome,
+c.nome AS cargo,
+s.nome AS setor
+FROM funcionarios f
+INNER JOIN cargos c
+ON f.id_cargo = c.id_cargo
+INNER JOIN setores s
+ON f.id_setor = s.id_setor
+LEFT JOIN alocacoes a
+ON f.id_funcionario = a.id_funcionario
+WHERE a.id_alocacao IS NULL
+ORDER BY f.nome ASC;
+
+-- Resultado esperado:
+-- Gabriela Oliveira Freitas | Enfermeiro | Enfermaria
+-- O ID sera conforme o AUTO_INCREMENT.
+
+
+-- 11.3 INDICADORES POR SETOR
+-- INNER JOIN + GROUP BY + COUNT + SUM
+-- Pergunta: quantas alocacoes, plantoes e vagas existem por setor?
+
+SELECT
+s.nome AS setor,
+COUNT(a.id_alocacao) AS total_alocacoes,
+COUNT(DISTINCT p.id_plantao) AS total_plantoes,
+SUM(p.quantidade_vagas) AS total_vagas_planejadas
+FROM setores s
+INNER JOIN plantoes p
+ON s.id_setor = p.id_setor
+INNER JOIN alocacoes a
+ON p.id_plantao = a.id_plantao
+GROUP BY s.id_setor, s.nome
+ORDER BY total_alocacoes DESC;
+
+
+-- 11.4 FUNCIONARIOS POR CARGO E SETOR
+-- Pergunta: como os colaboradores estao distribuidos?
+
+SELECT
+c.nome AS cargo,
+s.nome AS setor,
+COUNT(f.id_funcionario) AS quantidade_funcionarios
+FROM funcionarios f
+INNER JOIN cargos c
+ON f.id_cargo = c.id_cargo
+INNER JOIN setores s
+ON f.id_setor = s.id_setor
+GROUP BY c.nome, s.nome
+ORDER BY quantidade_funcionarios DESC, c.nome ASC;
+
+
+-- 11.5 PLANTOES SEM ALOCACAO
+-- Pergunta: quais plantoes ainda nao possuem funcionarios?
+
+SELECT
+p.id_plantao,
+s.nome AS setor,
+t.nome AS turno,
+p.data_plantao,
+p.quantidade_vagas
+FROM plantoes p
+INNER JOIN setores s
+ON p.id_setor = s.id_setor
+INNER JOIN turnos t
+ON p.id_turno = t.id_turno
+LEFT JOIN alocacoes a
+ON p.id_plantao = a.id_plantao
+WHERE a.id_alocacao IS NULL
+ORDER BY p.data_plantao ASC;
+
+-- Resultado esperado:
+-- Plantao 6: Enfermaria, Manha, 2026-12-13
+-- Plantoes 7 e 8 tambem podem aparecer sem alocacoes.
+
+
+-- 11.6 TROCAS AGRUPADAS POR SITUACAO
+-- Pergunta: quantas solicitacoes existem por situacao?
+
+SELECT
+situacao,
+COUNT(id_troca) AS quantidade_solicitacoes
+FROM trocas_plantao
+GROUP BY situacao
+ORDER BY quantidade_solicitacoes DESC;
+
+-- Resultado esperado apos expurgo e atualizacoes:
+-- Aprovada | 1
+-- Cancelada | 1
+
+
+-- =============================================================
+-- CENARIO 12: TOMADA DE DECISAO - CONSULTAS DE APOIO
+-- =============================================================
+
+-- 12.1 SETORES E QUANTIDADE DE PROFISSIONAIS ATIVOS
+
+SELECT
+s.nome AS setor,
+COUNT(f.id_funcionario) AS funcionarios_ativos
+FROM setores s
+LEFT JOIN funcionarios f
+ON s.id_setor = f.id_setor
+AND f.ativo = TRUE
+GROUP BY s.id_setor, s.nome
+ORDER BY funcionarios_ativos ASC, s.nome ASC;
+
+
+-- 12.2 PLANTOES COM VAGAS DISPONIVEIS
+-- Calcula vagas planejadas menos alocacoes nao canceladas.
+
+SELECT
+p.id_plantao,
+s.nome AS setor,
+p.data_plantao,
+p.quantidade_vagas,
+COUNT(a.id_alocacao) AS vagas_preenchidas,
+p.quantidade_vagas - COUNT(a.id_alocacao)
+AS vagas_disponiveis
+FROM plantoes p
+INNER JOIN setores s
+ON p.id_setor = s.id_setor
+LEFT JOIN alocacoes a
+ON p.id_plantao = a.id_plantao
+AND a.situacao <> 'Cancelado'
+GROUP BY
+p.id_plantao,
+s.nome,
+p.data_plantao,
+p.quantidade_vagas
+HAVING vagas_disponiveis > 0
+ORDER BY vagas_disponiveis DESC, p.data_plantao ASC;
